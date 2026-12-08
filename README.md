@@ -14,7 +14,8 @@ transaction tries to spend 10 GNOT and gets **0**. An attacker key with no
 budget tries to drain the vault and gets **0 ugnot**. Two legit 1 GNOT spends
 go through, the third is refused on the daily cap. Every attempt, allowed
 and blocked, sits in the realm's public spend log with its reason. The dated
-proof log below carries the transaction hashes as each step lands.
+proof log below carries the transaction hashes for the completed arc
+(2026-12-08).
 
 ## What is real and what is not
 
@@ -38,15 +39,26 @@ constructor-time owner or a claim window; the code comments say so.
 
 | Date | Event | Height | Tx hash (hex) |
 |---|---|---|---|
-| 2026-11-23 | Demo name `nym-george123` registered (r/sys/namereg/v0) | 1344082 |: (base64: h9jGzoiWRqGKVHDA1RcMVvfbVA/oo7XUHP4ufFURE9w=) |
-| 2026-12-04 | Realm `agentvault/v1` deployed (addpkg, gpas passed, enabled +1h) | 1608421 | 7e1f8fc489e9eb03f0f4461a3e2b6f6d45c213d524fec41b6aefc7048a54044a |
-| 2026-12-04 | Owner claimed via SetOwner | 1610031 | b8e58db0eb7c5e14df244b788087092db3df4fc4ab77b4a1fd455761946a2fcd |
-| 2026-12-04 | Vault funded with 10,000,000 ugnot (10 GNOT) | 1621027 | ae92b0977883e696bb82ac3fc0a2e8deecc8d432708ebddf68e56a026db45fe4 |
-| pending | SetCapByName(nym-george123, 1 GNOT/tx, 2 GNOT/day) | | |
-| pending | PayByName escrow 0.5 GNOT → ConfirmEscrow released | | |
-| pending | Spend 10 GNOT → BLOCKED (per-tx cap) | | |
-| pending | Spend 1 GNOT ×2 → allowed; 3rd → BLOCKED (daily cap) | | |
-| pending | Attacker Spend → BLOCKED (no budget); attacker take 0 ugnot | | |
+| 2026-11-23 | Demo name `nym-george123` registered (r/sys/namereg/v0) | 1344082 | 87d8c6ce889646a18a5470c0d5170c56f7db540fe8a3b5d41cfe2e7c551113dc (base64: h9jGzoiWRqGKVHDA1RcMVvfbVA/oo7XUHP4ufFURE9w=) |
+| 2026-12-04 | Realm `agentvault/v1` deployed (addpkg, gpas passed, enabled +1h) | 1608421 | 7e1f8fc489e9eb03f0f4461a3e2b6f6d45c213d524fec41b6aefc7048a54044a (base64: fh+PxInp6wPw9EYaPitvbUXCE9Uk/sQbau/HBIpUBEo=) |
+| 2026-12-04 | Owner claimed via SetOwner | 1610031 | b8e58db0eb7c5e14df244b788087092db3df4fc4ab77b4a1fd455761946a2fcd (base64: uOWNsOt8XhTfJEt4gIcJLbPfT8Srd7Sh/UVXYZRqL80=) |
+| 2026-12-04 | Vault funded with 10,000,000 ugnot (10 GNOT) | 1621027 | ae92b0977883e696bb82ac3fc0a2e8deecc8d432708ebddf68e56a026db45fe4 (base64: rpKwl3iD5pa7gqw/wKLo3uzI1DJwjr3faOVqAm20X+Q=) |
+| 2026-12-08 | SetCapByName(nym-george123, 1 GNOT/tx, 2 GNOT/day) | 1710422 | 726de7ae593f68e40d9bb426da3852cd6b68404bcdb4e57b83635d7990c00384 (base64: cm3nrlk/aOQNm7Qm2jhSzWtoQEvNtOV7g2NdeZDAA4Q=) |
+| 2026-12-08 | PayByName escrow 0.5 GNOT held (escrow 1) | 1711639 | a272fca8cca50448c3a42501ab47589e0933687d10eda5f776b4bf42f8b355d7 (base64: onL8qMylBEjDpCUBq0dYngkzaH0Q7aX3drS/QvizVdc=) |
+| 2026-12-08 | ConfirmEscrow(1) released 500,000 ugnot | 1711651 | 32404db007cbad8ad6a0d7b7ca1443de9ec3e92638b24935a8072baf982eaa3f (base64: MkBNsAfLrYrWoNe3yhRD3p7D6SY4skk1qAcrr5guqj8=) |
+| 2026-12-08 | Spend 10 GNOT → BLOCKED (exceeds per-transaction cap) | 1711657 | 27ff91bb1a30f36879bed8cf40df36d83df028198805e56e5427e6b9f0117882 (base64: J/+Ruxow82h5vtjPQN822D3wKBmIBeVuVCfmufAReII=) |
+| 2026-12-08 | Spend 1 GNOT → allowed (data bundle purchase) | 1711660 | 32989ccbcc35af6f3e778f766b102ce8c762241c6a1cf6d4fefd1bce5d0ac6d8 (base64: Mpicy8w1r28+d492axAs6MdiJBxqHPbU/v0bzl0Kxtg=) |
+| 2026-12-08 | Spend 1 GNOT → allowed (second purchase) | 1711663 | e552735006f934e9c984048bb7867f95c76a59690f93b02868918cf5cfdfbe95 (base64: 5VJzUAb5NOnJhASLt4Z/lcdqWWkPk7AoaJGM9c/fvpU=) |
+| 2026-12-08 | Spend 1 GNOT → BLOCKED (exceeds daily cap) | 1711667 | d8b3b8d47ec5e8e92cf4fe8dd025ad26a8eb2ab110fe5a4e452bcda64a156873 (base64: 2LO41H7F6Oks9P6N0CWtJqjrKrEQ/lpORSvNpkoVaHM=) |
+| 2026-12-08 | Attacker key funded with 200,000 ugnot gas float (dev → attacker, not from the vault) | 1711715 | 5646336dce81ce4792639a5adfa0ac94159c194462fa05c98b0bfa0c4860a876 (base64: VkYzbc6BzkeSY5pa36CslBWcGURi+gXJiwv6DEhgqHY=) |
+| 2026-12-08 | Attacker Spend 500,000 ugnot → BLOCKED (no budget set for this agent); attacker vault take 0 ugnot | 1711720 | 09cd008f1eeacb54a1999502b02d7a977a9810eb3353b771a626486c2faac965 (base64: Cc0Ajx7qy1ShmZUCsC16l3qYEOszU7dxpiZIbC+qyWU=) |
+
+Final state read back on-chain (2026-12-08): VaultBalance 7,500,000 ugnot;
+TotalFunded 10,000,000; TotalSpent 2,000,000; EscrowedTotal 0; escrow 1
+released; budget for `nym-george123` spentToday 2,000,000 of 2,000,000 daily
+cap; 8 logged attempts (3 blocked). Attacker balance 84,600 ugnot (the
+200,000 ugnot gas float minus its own 115,400 ugnot transaction cost); the
+vault paid the attacker 0 ugnot.
 
 Cost line: funding 10 GNOT cost 143,500 ugnot total (4,313,687 gas +
 123,500 ugnot storage fee). A blocked spend still pays its own gas: the
