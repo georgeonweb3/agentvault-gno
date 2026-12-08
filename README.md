@@ -9,11 +9,12 @@ every spend goes through the guard. A spend over the limit is refused by
 deterministic realm code, and the refusal is logged on-chain where anyone can
 read it.
 
-The proof, in one run on the live realm: an agent with a 1 GNOT per-tx cap
-tried to spend 10 GNOT and got **0**. An attacker key with no budget tried to
-drain the vault and got **0 ugnot**. Two legit 1 GNOT spends went through,
-the third was refused on the daily cap. Every attempt: allowed and blocked , 
-sits in the realm's public spend log with its reason.
+What the guard does, on the live realm: an agent capped at 1 GNOT per
+transaction tries to spend 10 GNOT and gets **0**. An attacker key with no
+budget tries to drain the vault and gets **0 ugnot**. Two legit 1 GNOT spends
+go through, the third is refused on the daily cap. Every attempt, allowed
+and blocked, sits in the realm's public spend log with its reason. The dated
+proof log below carries the transaction hashes as each step lands.
 
 ## What is real and what is not
 
