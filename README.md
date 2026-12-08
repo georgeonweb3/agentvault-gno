@@ -120,7 +120,7 @@ cd caps && gno test .
 cd ../realm && gno test .
 ```
 
-21 tests pass (8 caps + 13 vault): cap boundaries, day rollover, escrow
+25 tests pass (10 caps + 15 realm): cap boundaries, day rollover, escrow
 release/refund paths, blocked-spend logging, name fallback.
 
 A security audit on 2026-12-08 (see `SECURITY-AUDIT.md`) tightened the
