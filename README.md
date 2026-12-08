@@ -123,11 +123,21 @@ cd ../realm && gno test .
 21 tests pass (8 caps + 13 vault): cap boundaries, day rollover, escrow
 release/refund paths, blocked-spend logging, name fallback.
 
+A security audit on 2026-12-08 (see `SECURITY-AUDIT.md`) tightened the
+refusal paths: forward-only day rollover (a backward clock can no longer
+clear the day's spend), an overflow-safe daily-cap check, effects-first
+escrow release, and a 200-byte cap on spend purposes. The suite now runs
+25 tests (10 caps + 15 realm), all green. The live realm runs the code
+that produced the arc above; the audit fixes are refusal-path tightening
+that changes no arc behavior, and the audit file records the delta and
+the known limitations (single-key owner, UTC day boundary, bootstrap
+claim window) plainly.
+
 ## Judging criteria map
 
 | Criterion | Weight | Where it is satisfied |
 |---|---|---|
-| Technical quality | 40% | Genuine realm + importable package; security-guide hardening (IsCurrent guards, IsUserCall+OriginSend, single-denom GetCoin, sanitized Render); 21 passing tests; live on Onyx with real txs |
+| Technical quality | 40% | Genuine realm + importable package; security-guide hardening (IsCurrent guards, IsUserCall+OriginSend, single-denom GetCoin, sanitized Render) plus a dated security audit with fixes (`SECURITY-AUDIT.md`); 25 passing tests; live on Onyx with real txs |
 | User appeal | 20% | Render page is the product: budget bars, guard report, spend log readable with no install |
 | Creativity | 20% | Spend-guardrails for AI agents as a Gno realm primitive; pay-by-name escrow via the real name registry |
 | Docs and demo | 20% | This README (proof log, real-vs-simulated table, cost line) + demo video opening on the blocked 10× overspend |
@@ -138,6 +148,8 @@ release/refund paths, blocked-spend logging, name fallback.
   Deployed at `gno.land/r/g16740fm9kd28luuktn3g42jfq3r998fm35chclv/agentvault/v1`.
 - `caps/`: the reusable spend-cap package (`caps.gno`, tests).
   Deployed at `gno.land/p/g16740fm9kd28luuktn3g42jfq3r998fm35chclv/agentvault`.
+- `SECURITY-AUDIT.md`: the 2026-12-08 audit: findings, fixes with
+  regression tests, reviewed-no-change reasoning, known limitations.
 
 Built for the Gnome Tavern Hackathon (Gno.land × DoraHacks) by George Agbe
 (georgeonweb3). $0 spent; Onyx testnet only.

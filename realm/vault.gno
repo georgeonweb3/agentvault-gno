@@ -130,6 +130,13 @@ func SetOwner(cur realm, newOwner address) {
 	owner = newOwner
 }
 
+// maxPurposeLen bounds the free-text purpose stored per attempt.
+// The log is public evidence; an unbounded purpose would let a
+// caller bloat realm storage (the caller pays gas, but the realm
+// carries the bytes forever). Spends with a longer purpose are
+// refused and logged with a truncated purpose.
+const maxPurposeLen = 200
+
 // logAttempt appends one entry to the spend log, dropping the oldest
 // entries once the log reaches maxAttempts.
 func logAttempt(kind string, agent address, name string, amount int64, purpose string, allowed bool, reason string) {
@@ -168,7 +175,11 @@ func AvailableBalance() int64 {
 // TotalFunded returns the ugnot the owner has funded into the vault.
 func TotalFunded() int64 { return totalFunded }
 
-// TotalSpent returns the ugnot paid out through successful spends.
+// TotalSpent returns the ugnot paid out through successful agent
+// Spend calls. Escrow releases are NOT counted here: they are
+// owner-initiated payments, tracked per-escrow and in the attempt
+// log. VaultBalance = TotalFunded − TotalSpent − escrow releases
+// (refunds never leave the vault).
 func TotalSpent() int64 { return totalSpent }
 
 // EscrowedTotal returns the ugnot currently held in escrow.
@@ -286,6 +297,10 @@ func Agents() []address {
 func Spend(cur realm, amount int64, purpose string) (bool, string) {
 	mustCurrent(cur)
 	caller := cur.Previous().Address()
+	if len(purpose) > maxPurposeLen {
+		logAttempt("spend", caller, "", amount, purpose[:maxPurposeLen], false, "purpose too long")
+		return false, "purpose too long"
+	}
 	b, ok := budgets[caller]
 	if !ok {
 		logAttempt("spend", caller, "", amount, purpose, false, "no budget set for this agent")
@@ -352,6 +367,11 @@ func PayByName(cur realm, name string, amount int64, deadlineBlocks int64) (int6
 
 // ConfirmEscrow releases a held escrow to its named recipient. Only
 // the recipient may confirm, and only while the escrow is held.
+// Confirm and refund race after the deadline: whichever lands first
+// wins, and the loser is refused because the escrow is no longer
+// held. A recipient who delivered late can still confirm until the
+// owner actually refunds; the owner who wants the funds back must
+// refund promptly after the deadline.
 func ConfirmEscrow(cur realm, id int64) (bool, string) {
 	mustCurrent(cur)
 	e, ok := escrows[id]
@@ -364,10 +384,15 @@ func ConfirmEscrow(cur realm, id int64) (bool, string) {
 	if cur.Previous().Address() != e.Recipient {
 		return false, "only the recipient can confirm"
 	}
-	banker.NewBanker(banker.BankerTypeRealmSend, cur).SendCoins(cur.Address(), e.Recipient, chain.Coins{{Denom: denom, Amount: e.Amount}})
+	// Effects before interaction: flip the status and free the
+	// held amount before sending, so the escrow can never be
+	// released twice even if a future send path gains callbacks.
+	// (Gno bank sends execute no recipient code today; the order
+	// is kept safe by construction, not by that fact.)
 	e.Status = caps.EscrowReleased
 	escrows[id] = e
 	escrowedTotal -= e.Amount
+	banker.NewBanker(banker.BankerTypeRealmSend, cur).SendCoins(cur.Address(), e.Recipient, chain.Coins{{Denom: denom, Amount: e.Amount}})
 	logAttempt("release", e.Recipient, e.RecipientName, e.Amount, "escrow released to recipient", true, "ok")
 	return true, "ok"
 }

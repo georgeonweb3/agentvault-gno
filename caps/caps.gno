@@ -97,11 +97,12 @@ func NewBudget(perTxCap, dailyCap int64) AgentBudget {
 
 // RefreshDay resets SpentToday when the day has rolled over. Call it
 // before CheckSpend so a stale day never blocks a new day's spend.
-// It only ever moves the day forward and clears the spent amount;
-// it never restores spent funds.
+// It only ever moves the day forward: a timestamp at or before the
+// stored day (clock skew, replayed input) never clears the spent
+// amount, so a backward clock cannot launder the daily limit away.
 func RefreshDay(b *AgentBudget, nowUnix int64) {
 	day := DayIndex(nowUnix)
-	if b.DayIndex != day {
+	if day > b.DayIndex {
 		b.SpentToday = 0
 		b.DayIndex = day
 	}
@@ -119,20 +120,31 @@ func CheckSpend(b AgentBudget, amount int64) (bool, string) {
 	if amount > b.PerTxCap {
 		return false, "exceeds per-transaction cap"
 	}
-	if b.SpentToday+amount > b.DailyCap {
+	// Overflow-safe daily check: compare against the remaining
+	// allowance instead of summing, so a forged SpentToday near
+	// the int64 ceiling cannot wrap the sum negative and slip
+	// past the cap.
+	if b.SpentToday < 0 || amount > b.DailyCap-b.SpentToday {
 		return false, "exceeds daily cap"
 	}
 	return true, "ok"
 }
 
-// ApplySpend records a spend that already passed CheckSpend.
+// ApplySpend records a spend that already passed CheckSpend. A
+// non-positive amount panics: recording one would corrupt the
+// spent total the daily cap is checked against.
 func ApplySpend(b *AgentBudget, amount int64) {
+	if amount <= 0 {
+		panic("apply spend: amount must be positive")
+	}
 	b.SpentToday += amount
 }
 
-// RemainingToday returns how much of the daily cap is left.
+// RemainingToday returns how much of the daily cap is left. A
+// stored day in the future (forged state) does not grant a fresh
+// allowance: only a genuinely later day does.
 func RemainingToday(b AgentBudget, nowUnix int64) int64 {
-	if DayIndex(nowUnix) != b.DayIndex {
+	if DayIndex(nowUnix) > b.DayIndex {
 		return b.DailyCap
 	}
 	rem := b.DailyCap - b.SpentToday

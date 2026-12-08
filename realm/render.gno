@@ -72,10 +72,18 @@ func Render(_ string) string {
 		for _, addr := range agentList {
 			b := budgets[addr]
 			remaining := caps.RemainingToday(b, time.Now().Unix())
+			// Show the spent figure for the CURRENT day: a budget
+			// whose stored day is stale has spent 0 today, even
+			// though its stored SpentToday still holds yesterday's
+			// number until the next Spend refreshes it.
+			spentToday := b.SpentToday
+			if caps.DayIndex(time.Now().Unix()) > b.DayIndex {
+				spentToday = 0
+			}
 			out += "| `" + sanitize.InlineText(addr.String()) + "` | " +
 				ufmt.Sprintf("%d", b.PerTxCap) + " | " +
 				ufmt.Sprintf("%d", b.DailyCap) + " | " +
-				ufmt.Sprintf("%d", b.SpentToday) + " | " +
+				ufmt.Sprintf("%d", spentToday) + " | " +
 				ufmt.Sprintf("%d", remaining) + " | `" +
 				budgetBar(remaining, b.DailyCap, 10) + "` |\n"
 		}

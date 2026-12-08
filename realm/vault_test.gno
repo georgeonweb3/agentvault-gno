@@ -488,3 +488,67 @@ func TestRender(cur realm, t *testing.T) {
 		t.Fatal("render page contains an unsanitized pipe in the purpose")
 	}
 }
+
+// Security-audit regressions (2026-12-08).
+func TestPurposeTooLong(cur realm, t *testing.T) {
+	resetVault()
+	ownerAddr := testutils.TestAddress("owner")
+	agent := testutils.TestAddress("agent")
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	SetOwner(cross(cur), ownerAddr)
+	fundRealm()
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	SetCap(cross(cur), agent, 100, 1000)
+
+	long := ""
+	for i := 0; i < 250; i++ {
+		long += "x"
+	}
+	testing.SetRealm(testing.NewUserRealm(agent))
+	ok, reason := Spend(cross(cur), 50, long)
+	if ok || reason != "purpose too long" {
+		t.Fatal("over-long purpose not refused:", ok, reason)
+	}
+	at := Attempts()
+	if len(at) != 1 || at[0].Allowed || len(at[0].Purpose) != maxPurposeLen {
+		t.Fatal("over-long purpose not logged truncated:", len(at))
+	}
+	b, _ := Budget(agent)
+	if b.SpentToday != 0 {
+		t.Fatal("refused purpose recorded as spent")
+	}
+}
+
+func TestTotalSpentExcludesEscrow(cur realm, t *testing.T) {
+	resetVault()
+	ownerAddr := testutils.TestAddress("owner")
+	recipient := testutils.TestAddress("recipient")
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	SetOwner(cross(cur), ownerAddr)
+	fundRealm()
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	SetName(cross(cur), "nym-george123", recipient)
+	testing.SetRealm(testing.NewUserRealm(ownerAddr))
+	id, ok, reason := PayByName(cross(cur), "nym-george123", 500, 100)
+	if !ok {
+		t.Fatal("pay by name failed:", reason)
+	}
+	testing.SetRealm(testing.NewUserRealm(recipient))
+	if ok, reason := ConfirmEscrow(cross(cur), id); !ok {
+		t.Fatal("confirm failed:", reason)
+	}
+	// The 500 left the vault, but TotalSpent counts agent Spend
+	// payouts only; the release is in the attempt log instead.
+	if TotalSpent() != 0 {
+		t.Fatal("escrow release counted in TotalSpent:", TotalSpent())
+	}
+	found := false
+	for _, a := range Attempts() {
+		if a.Kind == "release" && a.Amount == 500 && a.Allowed {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("escrow release missing from attempt log")
+	}
+}

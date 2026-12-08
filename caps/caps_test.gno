@@ -167,3 +167,44 @@ func TestEscrowStatusString(t *testing.T) {
 		t.Fatal("unknown status string wrong")
 	}
 }
+
+// Security-audit regressions (2026-12-08): the day rollover must be
+// forward-only, and the daily check must not be defeatable by a
+// forged SpentToday (negative or near the int64 ceiling).
+func TestRefreshDayBackwardClock(t *testing.T) {
+	b := NewBudget(100, 1000)
+	b.SpentToday = 900
+	b.DayIndex = 10
+	// A clock reading from an earlier day must not clear the spend.
+	RefreshDay(&b, 5*86400)
+	if b.SpentToday != 900 || b.DayIndex != 10 {
+		t.Fatal("backward clock cleared the spent amount:", b.SpentToday, b.DayIndex)
+	}
+	// A genuinely later day still rolls over.
+	RefreshDay(&b, 11*86400)
+	if b.SpentToday != 0 || b.DayIndex != 11 {
+		t.Fatal("forward rollover broken:", b.SpentToday, b.DayIndex)
+	}
+	// A future-dated budget does not gain a fresh allowance today.
+	future := NewBudget(100, 1000)
+	future.SpentToday = 900
+	future.DayIndex = 99
+	if RemainingToday(future, 10*86400) != 100 {
+		t.Fatal("future-dated budget granted a fresh allowance:", RemainingToday(future, 10*86400))
+	}
+}
+
+func TestCheckSpendForgedSpent(t *testing.T) {
+	// Negative forged SpentToday: refused, not treated as headroom.
+	b := NewBudget(1000, 1000)
+	b.SpentToday = -5000
+	if ok, reason := CheckSpend(b, 100); ok || reason != "exceeds daily cap" {
+		t.Fatal("negative forged spent accepted:", ok, reason)
+	}
+	// SpentToday near the int64 ceiling: the old sum-based check
+	// would wrap negative and allow; the allowance check refuses.
+	b.SpentToday = int64(^uint64(0)>>1) - 10
+	if ok, reason := CheckSpend(b, 100); ok || reason != "exceeds daily cap" {
+		t.Fatal("overflow forged spent accepted:", ok, reason)
+	}
+}
